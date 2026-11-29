@@ -2,8 +2,9 @@ import { seed, requiredTasks, TASKS } from "./data.js";
 import { DRAFT_TASK_IDS } from "./work-procedures.js";
 
 export const STAFFING_DEMO = {
-  id: "sfa10-gw7-v1",
-  title: "SFA 10명(투입 완료 5명·단계별 준비 5명) / 그룹웨어 7명(준비 0%)",
+  id: "sfa10-gw8-registered-v2",
+  title:
+    "SFA 10명(투입 완료 5명·단계별 준비 5명) / 그룹웨어 8명(본인 등록 완료·준비 0%)",
 };
 // Preserve the existing mail-demo person's record across generated versions.
 export const DEMO_KIM_ID = "554c84b6-c3f6-41e4-a9ed-180f1c457911";
@@ -14,11 +15,11 @@ export function createStaffingDemo() {
   const data = seed();
   data.people = [
     ...Array.from({ length: 10 }, (_, i) => ["SFA", i + 1]),
-    ...Array.from({ length: 7 }, (_, i) => ["그룹웨어", i + 1]),
+    ...Array.from({ length: 8 }, (_, i) => ["그룹웨어", i + 1]),
   ].map(([project, serial]) => {
     const code = `${project === "SFA" ? "SFA" : "GW"}-${serial}`;
     const kim = code === "SFA-6";
-    const registered = project === "SFA" && serial !== 7;
+    const registered = project === "그룹웨어" || serial !== 7;
     const person = {
       id: kim ? DEMO_KIM_ID : code,
       displayId: code,
@@ -122,7 +123,7 @@ export function createStaffingDemo() {
       title: "프로젝트별 시연 명단 설정",
       type: "person",
       time: "09:00",
-      desc: "SFA 10명 · 그룹웨어 7명 / SFA 5명 투입 완료, 그룹웨어 준비 0%",
+      desc: "SFA 10명 · 그룹웨어 8명(본인 등록 완료) / SFA 5명 투입 완료, 그룹웨어 준비 0%",
     },
   ];
   return data;

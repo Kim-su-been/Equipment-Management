@@ -74,7 +74,7 @@ try {
   console.log("offline: initial screen");
   const before = await state();
   const initialCount = before.people.length;
-  assert.equal(initialCount, 17);
+  assert.equal(initialCount, 18);
   await roster();
   await page
     .getByRole("button", { name: "인력계획서 불러오기", exact: true })
