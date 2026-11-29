@@ -75,7 +75,10 @@ try {
     name: "비교 프로젝트·팀",
     exact: true,
   });
-  await expect(toggles.getByRole("button")).toHaveCount(4);
+  const groupCount = new Set(payload.participants.map((p) => p.project)).size;
+  await expect(toggles.getByRole("button")).toHaveCount(
+    groupCount + (groupCount > 1 ? 1 : 0),
+  );
   await expect(toggles.getByRole("button", { name: /^SFA/ })).toHaveAttribute(
     "aria-pressed",
     "true",
@@ -130,20 +133,27 @@ try {
     xs,
     [...xs].sort((a, b) => a - b),
   );
-  await toggles.getByRole("button", { name: /^그룹웨어/ }).click();
-  await expect(page.locator(".perf-axis-hit")).toHaveCount(
-    payload.participants.filter((p) => p.project === "그룹웨어").length,
-  );
-  assert.ok(
-    (
-      await page
-        .locator(".perf-axis-hit")
-        .evaluateAll((nodes) => nodes.map((n) => n.dataset.personId))
-    ).every(
-      (id) =>
-        payload.participants.find((p) => p.id === id).project === "그룹웨어",
-    ),
-  );
+  if (payload.participants.some((p) => p.project === "그룹웨어")) {
+    await toggles.getByRole("button", { name: /^그룹웨어/ }).click();
+    await expect(page.locator(".perf-axis-hit")).toHaveCount(
+      payload.participants.filter((p) => p.project === "그룹웨어").length,
+    );
+    assert.ok(
+      (
+        await page
+          .locator(".perf-axis-hit")
+          .evaluateAll((nodes) => nodes.map((n) => n.dataset.personId))
+      ).every(
+        (id) =>
+          payload.participants.find((p) => p.id === id).project === "그룹웨어",
+      ),
+    );
+  } else {
+    // Unregistered demo staff do not yet have performance assignments.
+    await expect(
+      toggles.getByRole("button", { name: /^그룹웨어/ }),
+    ).toHaveCount(0);
+  }
   await toggles.getByRole("button", { name: /^AO 개발팀/ }).click();
   await expect(page.locator(".perf-axis-hit")).toHaveCount(4);
   await page.getByLabel("수행 조회 종료일").fill("2026-11-22");
@@ -249,7 +259,7 @@ try {
   }
   await page.getByLabel("인원 비교 방식").selectOption("chart");
   await expect(page.locator(".perf-comparison-groups")).toHaveCount(1);
-  await expect(page.locator(".perf-comparison-group")).toHaveCount(3);
+  await expect(page.locator(".perf-comparison-group")).toHaveCount(groupCount);
   await expect(page.locator(".perf-comparison-person")).toHaveCount(
     payload.participants.length,
   );
@@ -283,7 +293,9 @@ try {
   );
   for (const metricName of ["overdue", "cycle", "rework", "punctuality"]) {
     await page.getByLabel("인원 비교 지표").selectOption(metricName);
-    await expect(page.locator(".perf-comparison-group")).toHaveCount(3);
+    await expect(page.locator(".perf-comparison-group")).toHaveCount(
+      groupCount,
+    );
   }
   await page.getByLabel("인원 비교 정렬").selectOption("high");
   for (const group of await page.locator(".perf-comparison-group").all()) {

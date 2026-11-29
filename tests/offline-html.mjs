@@ -73,7 +73,8 @@ try {
   await context.setOffline(true);
   console.log("offline: initial screen");
   const before = await state();
-  assert.equal(before.people.length, 11);
+  const initialCount = before.people.length;
+  assert.equal(initialCount, 17);
   await roster();
   await page
     .getByRole("button", { name: "인력계획서 불러오기", exact: true })
@@ -97,7 +98,7 @@ try {
   let current = await state();
   const imported = current.people.find((p) => p.name === "김하늘");
   assert.equal(imported.registrationStatus, "pending_registration");
-  assert.equal(current.people.length, 13);
+  assert.equal(current.people.length, initialCount + 2);
   console.log("offline: A import");
   // Same XLSX returns the original source registration instead of creating duplicate people.
   await page
@@ -118,7 +119,7 @@ try {
   await modal
     .getByRole("button", { name: "2행 확정 · 저장", exact: true })
     .click();
-  assert.equal((await state()).people.length, 13);
+  assert.equal((await state()).people.length, initialCount + 2);
   console.log("offline: idempotent reupload");
   // Issue and reissue from the same visible UI.
   await roster();
@@ -367,9 +368,14 @@ try {
     "blob",
   );
   await page.getByRole("button", { name: "시연 초기화", exact: true }).click();
-  await page.getByRole("button", { name: "초기화 실행", exact: true }).click();
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.getByRole("button", { name: "초기화 실행", exact: true }).click(),
+  ]);
   await expect(page.locator(".sidebar")).toBeVisible();
-  await expect.poll(async () => (await state()).people.length).toBe(11);
+  await expect
+    .poll(async () => (await state()).people.length)
+    .toBe(initialCount);
   await openDemoSettings(page);
   await page
     .getByLabel("시연 백업 불러오기")
@@ -377,7 +383,7 @@ try {
   await expect(page.locator(".demo-notice")).toContainText(
     "백업을 불러왔습니다.",
   );
-  assert.equal((await state()).people.length, 13);
+  assert.equal((await state()).people.length, initialCount + 2);
   const cert = await page.evaluate(async (id) => {
     const r = await fetch(`/api/files/${id}`);
     return await r.text();
@@ -386,7 +392,7 @@ try {
   await closeDemoSettings(page);
   await page.reload();
   await expect(page.locator(".sidebar")).toBeVisible();
-  assert.equal((await state()).people.length, 13);
+  assert.equal((await state()).people.length, initialCount + 2);
   // A second Excel structure retains year-only births and distinct same-name records.
   await roster();
   await page

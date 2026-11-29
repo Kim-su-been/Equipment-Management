@@ -205,7 +205,10 @@ function Demo() {
               disabled={busy}
               onClick={() =>
                 run(async () => {
-                  download(await controller.backup(), "파트너360_시연백업.json");
+                  download(
+                    await controller.backup(),
+                    "파트너360_시연백업.json",
+                  );
                   setMessage("명단·파일·초대·메일 이력을 백업했습니다.");
                 })
               }
@@ -236,6 +239,10 @@ function Demo() {
             <button disabled={busy} onClick={() => setResetPrompt(true)}>
               시연 초기화
             </button>
+            <p className="demo-scenario-summary">
+              초기 시연 명단: {dataset.stages.before.scenario.title}. 기존 저장
+              명단에 적용하려면 시연 백업 후 ‘시연 초기화’를 실행하세요.
+            </p>
           </div>
           {resetPrompt && (
             <div className="demo-confirm" role="alert">

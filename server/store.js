@@ -8,7 +8,8 @@ import {
   createCipheriv,
   createDecipheriv,
 } from "node:crypto";
-import { seed, PROJECTS } from "../src/data.js";
+import { PROJECTS } from "../src/data.js";
+import { createStaffingDemo } from "../src/demo-scenario.js";
 import { normalizeLegacyState } from "../src/migration.js";
 export const digest = (value) =>
   createHash("sha256").update(value).digest("hex");
@@ -78,7 +79,7 @@ CREATE TABLE IF NOT EXISTS legacy_archives(id TEXT PRIMARY KEY,payload TEXT NOT 
     }
     if (!this.db.prepare("SELECT id FROM app_state WHERE id=1").get()) {
       const data = seedDemo
-        ? migrateIds(seed()).data
+        ? migrateIds(createStaffingDemo()).data
         : {
             people: [],
             messages: [],
