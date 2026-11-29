@@ -687,3 +687,9 @@ h3 {
 .help-body .help-brand .service-logo {
   width: 100%;
 }
+.profile-field-error {
+  color: #a12e2e;
+}
+.profile-details strong {
+  overflow-wrap: anywhere;
+}

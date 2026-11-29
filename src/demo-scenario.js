@@ -2,7 +2,7 @@ import { seed, requiredTasks, TASKS } from "./data.js";
 import { DRAFT_TASK_IDS } from "./work-procedures.js";
 
 export const STAFFING_DEMO = {
-  id: "sfa10-gw8-registered-v2",
+  id: "sfa10-gw8-registered-v3-email",
   title:
     "SFA 10명(투입 완료 5명·단계별 준비 5명) / 그룹웨어 8명(본인 등록 완료·준비 0%)",
 };
@@ -33,7 +33,7 @@ export function createStaffingDemo() {
       project,
       company: kim ? "샘플테크" : `${project} 수행사`,
       role: serial === 1 ? "PL" : "개발자",
-      email: "",
+      email: project === "그룹웨어" ? `gw_${serial}@gmail.com` : "",
       phone: registered
         ? `010${project === "SFA" ? "1000" : "2000"}${String(serial).padStart(4, "0")}`
         : "",
@@ -127,4 +127,26 @@ export function createStaffingDemo() {
     },
   ];
   return data;
+}
+
+// Fill only empty addresses of known demo records; never replace a user's address.
+export function fillMissingDemoEmails(state, defaults) {
+  let changed = 0;
+  const people = new Map(defaults.map((p) => [p.id, p]));
+  for (const person of state.people) {
+    const preset = people.get(person.id);
+    if (
+      person.project === "그룹웨어" &&
+      preset?.project === "그룹웨어" &&
+      /^GW-\d+$/.test(person.displayId || person.name || "") &&
+      !String(person.email || "").trim() &&
+      !person.profileUpdatedAt &&
+      preset.email
+    ) {
+      person.email = preset.email;
+      person.profileRevision = (person.profileRevision || 1) + 1;
+      changed++;
+    }
+  }
+  return changed;
 }

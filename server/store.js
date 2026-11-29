@@ -9,7 +9,10 @@ import {
   createDecipheriv,
 } from "node:crypto";
 import { PROJECTS } from "../src/data.js";
-import { createStaffingDemo } from "../src/demo-scenario.js";
+import {
+  createStaffingDemo,
+  fillMissingDemoEmails,
+} from "../src/demo-scenario.js";
 import { normalizeLegacyState } from "../src/migration.js";
 export const digest = (value) =>
   createHash("sha256").update(value).digest("hex");
@@ -89,6 +92,15 @@ CREATE TABLE IF NOT EXISTS legacy_archives(id TEXT PRIMARY KEY,payload TEXT NOT 
             settings: { O08: "", O09: "", reminder: true },
           };
       this.transaction(() => this.save(data));
+    } else if (seedDemo) {
+      const data = this.load();
+      if (
+        fillMissingDemoEmails(
+          data,
+          migrateIds(createStaffingDemo()).data.people,
+        )
+      )
+        this.transaction(() => this.save(data));
     }
   }
   transaction(fn) {

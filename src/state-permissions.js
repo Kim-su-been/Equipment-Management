@@ -1,3 +1,4 @@
+import { PROFILE_FIELDS, recordProfileChange } from "./member-profile.js";
 import { TASKS, taskStatus, isPrepared, evidenceStatus } from "./data.js";
 import {
   entityState,
@@ -33,6 +34,10 @@ export function applyStatePatch(store, actor, ops) {
       status: 400,
     });
   const original = store.load(),
+    profileBefore =
+      actor.kind === "member"
+        ? structuredClone(original.people.find((p) => p.id === actor.personId))
+        : null,
     entities = entityState(original);
   for (const op of ops) {
     if (
@@ -63,6 +68,19 @@ export function applyStatePatch(store, actor, ops) {
         );
       if (actor.kind === "member") {
         if (
+          Object.hasOwn(PROFILE_FIELDS, field) &&
+          (person.registrationStatus !== "registered" ||
+            op.path.length !== 3 ||
+            op.remove ||
+            typeof op.value !== "string")
+        )
+          throw Object.assign(
+            new Error(
+              "본인 등록을 완료한 인원의 기본 정보만 수정할 수 있습니다.",
+            ),
+            { status: 403 },
+          );
+        if (
           ![
             "tasks",
             "files",
@@ -72,6 +90,7 @@ export function applyStatePatch(store, actor, ops) {
             "submissions",
             "documentDrafts",
             "fileHistory",
+            ...Object.keys(PROFILE_FIELDS),
           ].includes(field)
         )
           throw Object.assign(new Error("본인에게 허용되지 않은 변경입니다."), {
@@ -188,6 +207,7 @@ export function applyStatePatch(store, actor, ops) {
         const owner = original.people.find((p) => p.id === item?.personId);
         if (
           !item ||
+          (item.audience === "admin" && actor.kind !== "admin") ||
           (owner
             ? !inScope(actor, owner)
             : actor.kind === "member" ||
@@ -308,12 +328,34 @@ export function applyStatePatch(store, actor, ops) {
       throw Object.assign(new Error("투입 종료일은 시작일 이후여야 합니다."), {
         status: 400,
       });
+  const profileTouched =
+    actor.kind === "member" &&
+    ops.some(
+      (op) =>
+        op.path[0] === "people" && Object.hasOwn(PROFILE_FIELDS, op.path[2]),
+    );
+  const profileChanges = profileTouched
+    ? recordProfileChange(
+        next,
+        profileBefore,
+        next.people.find((p) => p.id === actor.personId),
+      )
+    : [];
   next.activity.unshift({
     id: crypto.randomUUID(),
     personId: actor.personId || null,
-    project: actor.scope === "PMO" ? null : actor.scope,
-    title: "준비 정보 변경",
-    desc: actor.kind === "member" ? "수행사 처리" : "주관사 처리",
+    project:
+      actor.kind === "member"
+        ? next.people.find((p) => p.id === actor.personId)?.project
+        : actor.scope === "PMO"
+          ? null
+          : actor.scope,
+    title: profileChanges.length ? "수행사 본인 정보 변경" : "준비 정보 변경",
+    desc: profileChanges.length
+      ? profileChanges.map((c) => c.label).join(" · ")
+      : actor.kind === "member"
+        ? "수행사 처리"
+        : "주관사 처리",
     time: new Date().toLocaleTimeString("ko-KR", {
       hour: "2-digit",
       minute: "2-digit",

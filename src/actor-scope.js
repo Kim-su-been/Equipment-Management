@@ -42,11 +42,13 @@ export function viewState(store, actor) {
         (!t.personIds || t.personIds.some((id) => ids.has(id))),
     ),
     messages: state.messages.filter((m) => ids.has(m.personId)),
-    notifications: state.notifications.filter((n) =>
-      n.personId
-        ? ids.has(n.personId)
-        : actor.kind !== "member" &&
-          (actor.scope === "PMO" || n.project === actor.scope),
+    notifications: state.notifications.filter(
+      (n) =>
+        (n.audience !== "admin" || actor.kind === "admin") &&
+        (n.personId
+          ? ids.has(n.personId)
+          : actor.kind !== "member" &&
+            (actor.scope === "PMO" || n.project === actor.scope)),
     ),
     activity: state.activity.filter((a) =>
       a.personId

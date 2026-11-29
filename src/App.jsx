@@ -109,6 +109,8 @@ import {
 } from "./dooray.js";
 import BrandCharacters from "./BrandCharacters.jsx";
 import ServiceLogo from "./ServiceLogo.jsx";
+import MemberProfileForm from "./MemberProfileForm.jsx";
+import { PROFILE_FIELDS } from "./member-profile.js";
 import useMailInbox from "./useMailInbox.js";
 import MailReviewPage from "./MailReviewPage.jsx";
 import {
@@ -1345,6 +1347,17 @@ export default function App({ initialState, actor, onLogout }) {
         <PageHeading
           title="내 정보"
           desc="프로젝트 참여 정보와 투입 준비 상태를 확인하세요."
+          actions={
+            <Btn
+              variant="primary"
+              icon={UserRound}
+              onClick={() =>
+                setModal({ type: "editOwnProfile", id: member.id })
+              }
+            >
+              내 정보 수정
+            </Btn>
+          }
         />
         <section className="card member-profile profile-overview">
           <div className="profile-identity">
@@ -1370,6 +1383,7 @@ export default function App({ initialState, actor, onLogout }) {
                 ["소속 수행사", member.company],
                 ["소속 프로젝트", member.project],
                 ["연락처", member.phone || "미등록"],
+                ["이메일", member.email || "미등록"],
               ].map(([label, value]) => (
                 <div key={label}>
                   <span>{label}</span>
@@ -1445,7 +1459,7 @@ export default function App({ initialState, actor, onLogout }) {
           <div>
             <ShieldCheck size={20} />
             <span>
-              <strong>등록 정보가 변경되었나요?</strong>
+              <strong>프로젝트나 투입 기간 변경이 필요한가요?</strong>
               <small>담당자에게 정정 요청을 남겨 주세요.</small>
             </span>
           </div>
@@ -1948,6 +1962,45 @@ export default function App({ initialState, actor, onLogout }) {
               } catch (error) {
                 notify(error.message);
               }
+            }}
+          />
+        </Modal>
+      );
+    if (modal.type === "editOwnProfile" && !admin && p?.id === actor.personId)
+      return (
+        <Modal
+          title="내 정보 수정"
+          subtitle={`${p.project} · 저장 후 프로젝트 담당자에게 알림`}
+          onClose={close}
+        >
+          <MemberProfileForm
+            person={p}
+            onCancel={close}
+            onReload={async () => {
+              const result = await api("/api/state");
+              accept(result.state);
+              return result.state.people.find((x) => x.id === p.id);
+            }}
+            onSave={async (values, baseline) => {
+              await mutate((d) => {
+                const current = d.people.find((x) => x.id === p.id);
+                if (
+                  Object.keys(PROFILE_FIELDS).some(
+                    (key) => (current[key] || "") !== baseline[key],
+                  )
+                )
+                  throw Object.assign(
+                    new Error(
+                      "등록 정보가 변경되었습니다. 최신 정보를 불러와 확인한 뒤 다시 저장해 주세요.",
+                    ),
+                    { status: 409 },
+                  );
+                Object.assign(current, values);
+              });
+              close();
+              notify(
+                "내 정보를 저장하고 프로젝트 담당자에게 알림을 보냈습니다.",
+              );
             }}
           />
         </Modal>
@@ -2996,7 +3049,14 @@ export default function App({ initialState, actor, onLogout }) {
                         d.notifications.find((x) => x.id === n.id).read = true;
                       });
                       setNotifications(false);
-                      go(admin ? "reviews" : "tasks");
+                      if (admin && n.kind === "profile_updated") {
+                        go("people");
+                        setPersonTab("info");
+                        if (
+                          data.people.some((person) => person.id === n.personId)
+                        )
+                          setModal({ type: "person", id: n.personId });
+                      } else go(admin ? "reviews" : "tasks");
                     }}
                   >
                     <span>

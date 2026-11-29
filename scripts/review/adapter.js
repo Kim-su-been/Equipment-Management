@@ -1,3 +1,4 @@
+import { fillMissingDemoEmails } from "../../src/demo-scenario.js";
 import {
   getPerformance,
   syncPerformance,
@@ -119,6 +120,12 @@ export async function installDemoApi(
         at: now(),
       }),
   };
+  const withDemoEmails = structuredClone(w.state);
+  if (fillMissingDemoEmails(withDemoEmails, seed.states.pmo.people)) {
+    store.save(withDemoEmails);
+    w.version++;
+    await storage.write(w);
+  }
   const snapshot = (who) => ({
     actor: who,
     state: who ? viewState(store, who) : null,

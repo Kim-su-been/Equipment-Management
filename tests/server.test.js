@@ -6,6 +6,7 @@ import path from "node:path";
 import http from "node:http";
 import ExcelJS from "exceljs";
 import { createApplication } from "../server/app.js";
+import { digest, Store } from "../server/store.js";
 import { parseBirth } from "../server/birth.js";
 import {
   readWorkbook,
@@ -684,4 +685,239 @@ test("raw Excel date serials are normalized before preview edits and commit, wit
     result.data.state.people[0].importSources[0].original.birthRaw,
     "35167.75",
   );
+});
+
+function memberCookie(ctx, person) {
+  const token = crypto.randomUUID();
+  ctx.store.db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+    digest(token),
+    JSON.stringify({
+      kind: "member",
+      personId: person.id,
+      project: person.project,
+    }),
+    Date.now() + 60000,
+  );
+  return `rb_session=${token}`;
+}
+test("member profile updates preserve the personnel record and tasks; one project-scoped staff notification is committed", async (t) => {
+  const ctx = await setup(t, { seedDemo: true });
+  const source = ctx.store.load();
+  source.settings.reminder = false;
+  ctx.store.save(source);
+  const person = source.people.find((p) => p.displayId === "GW-1");
+  const member = memberCookie(ctx, person),
+    pmo = await ctx.login(),
+    gw = await ctx.login("그룹웨어"),
+    sfa = await ctx.login("SFA");
+  const before = (await ctx.request("/api/state", { cookie: member })).data
+    .state;
+  const next = structuredClone(before);
+  Object.assign(next.people[0], {
+    name: "GW-1 정정",
+    company: "정정 수행사",
+    phone: "01088889999",
+    email: "updated@example.com",
+  });
+  const operations = statePatch(before, next);
+  const response = await ctx.request("/api/state", {
+    cookie: member,
+    method: "PATCH",
+    body: { operations },
+  });
+  assert.equal(response.status, 200, JSON.stringify(response.data));
+  const saved = ctx.store.load().people.find((p) => p.id === person.id);
+  assert.equal(saved.name, "GW-1 정정");
+  assert.equal(saved.email, "updated@example.com");
+  assert.equal(saved.profileRevision, (person.profileRevision || 1) + 1);
+  assert.equal(saved.history.length, person.history.length + 1);
+  for (const field of [
+    "id",
+    "project",
+    "displayId",
+    "registrationStatus",
+    "birthDate",
+    "start",
+    "end",
+    "lifecycle",
+    "tasks",
+    "files",
+    "drafting",
+  ])
+    assert.deepEqual(saved[field], person[field], field);
+  assert.equal(ctx.store.load().people.length, 18);
+  assert.ok(
+    !response.data.state.notifications.some(
+      (n) => n.kind === "profile_updated",
+    ),
+  );
+  const notices = (
+    await ctx.request("/api/state", { cookie: gw })
+  ).data.state.notifications.filter((n) => n.kind === "profile_updated");
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].read, false);
+  assert.equal(notices[0].changes.length, 4);
+  assert.match(notices[0].body, /gw_1@gmail.com → updated@example.com/);
+  assert.ok(
+    (
+      await ctx.request("/api/state", { cookie: pmo })
+    ).data.state.notifications.some((n) => n.id === notices[0].id),
+  );
+  assert.ok(
+    !(
+      await ctx.request("/api/state", { cookie: sfa })
+    ).data.state.notifications.some((n) => n.id === notices[0].id),
+  );
+  const replay = await ctx.request("/api/state", {
+    cookie: member,
+    method: "PATCH",
+    body: { operations },
+  });
+  assert.equal(replay.status, 409);
+  assert.equal(
+    ctx.store.load().notifications.filter((n) => n.kind === "profile_updated")
+      .length,
+    1,
+  );
+  const read = {
+    path: ["notifications", notices[0].id, "read"],
+    hadOld: true,
+    oldValue: false,
+    value: true,
+  };
+  assert.equal(
+    (
+      await ctx.request("/api/state", {
+        cookie: member,
+        method: "PATCH",
+        body: { operations: [read] },
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await ctx.request("/api/state", {
+        cookie: sfa,
+        method: "PATCH",
+        body: { operations: [read] },
+      })
+    ).status,
+    403,
+  );
+  assert.equal(
+    (
+      await ctx.request("/api/state", {
+        cookie: gw,
+        method: "PATCH",
+        body: { operations: [read] },
+      })
+    ).status,
+    200,
+  );
+});
+test("member profile validation, immutable fields, other people and stale writes fail without notifications", async (t) => {
+  const ctx = await setup(t, { seedDemo: true }),
+    source = ctx.store.load();
+  const own = source.people.find((p) => p.displayId === "GW-1"),
+    other = source.people.find((p) => p.displayId === "GW-2");
+  const member = memberCookie(ctx, own),
+    pmo = await ctx.login();
+  const patch = (person, field, value) => ({
+    path: ["people", person.id, field],
+    hadOld: person[field] !== undefined,
+    oldValue: person[field] ?? null,
+    value,
+  });
+  const send = (ops, cookie = member) =>
+    ctx.request("/api/state", {
+      cookie,
+      method: "PATCH",
+      body: { operations: ops },
+    });
+  for (const [field, value] of [
+    ["email", "invalid"],
+    ["phone", "123"],
+    ["name", ""],
+    ["company", ""],
+  ])
+    assert.equal((await send([patch(own, field, value)])).status, 400, field);
+  assert.equal((await send([patch(own, "phone", other.phone)])).status, 400);
+  assert.equal(
+    (await send([patch(other, "email", "forged@example.com")])).status,
+    403,
+  );
+  assert.equal((await send([patch(own, "project", "SFA")])).status, 403);
+  assert.equal((await send([patch(own, "profileRevision", 100)])).status, 403);
+  assert.equal(
+    (
+      await send([
+        {
+          path: ["people", own.id, "email", "nested"],
+          hadOld: false,
+          oldValue: null,
+          value: "bad",
+        },
+      ])
+    ).status,
+    403,
+  );
+  const pending = source.people.find((p) => p.displayId === "SFA-7");
+  assert.equal(
+    (
+      await send(
+        [patch(pending, "email", "pending@example.com")],
+        memberCookie(ctx, pending),
+      )
+    ).status,
+    403,
+  );
+  const stale = patch(own, "email", "stale@example.com");
+  assert.equal(
+    (await send([patch(own, "email", "admin@example.com")], pmo)).status,
+    200,
+  );
+  assert.equal((await send([stale])).status, 409);
+  assert.equal(
+    ctx.store.load().people.find((p) => p.id === own.id).email,
+    "admin@example.com",
+  );
+  assert.equal(
+    ctx.store.load().notifications.filter((n) => n.kind === "profile_updated")
+      .length,
+    0,
+  );
+});
+test("existing demo DB backfills only blank groupware demo addresses and keeps custom data", async (t) => {
+  const ctx = await setup(t, { seedDemo: true }),
+    source = ctx.store.load();
+  const first = source.people.find((p) => p.displayId === "GW-1"),
+    second = source.people.find((p) => p.displayId === "GW-2");
+  first.email = "";
+  second.email = "custom@example.com";
+  const cleared = source.people.find((p) => p.displayId === "GW-3");
+  cleared.email = "";
+  cleared.profileUpdatedAt = new Date().toISOString();
+  ctx.store.save(source);
+  const file = ctx.store.db.prepare("PRAGMA database_list").get().file;
+  const reopened = new Store(file, { seedDemo: true });
+  try {
+    const saved = reopened.load();
+    assert.equal(
+      saved.people.find((p) => p.id === first.id).email,
+      "gw_1@gmail.com",
+    );
+    assert.equal(
+      saved.people.find((p) => p.id === second.id).email,
+      "custom@example.com",
+    );
+    assert.deepEqual(
+      saved.people.find((p) => p.id === first.id).tasks,
+      first.tasks,
+    );
+    assert.equal(saved.people.find((p) => p.id === cleared.id).email, "");
+    assert.equal(saved.people.length, 18);
+  } finally {
+    reopened.db.close();
+  }
 });
