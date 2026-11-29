@@ -117,7 +117,7 @@ try {
       return 0.2126 * nums[0] + 0.7152 * nums[1] + 0.0722 * nums[2];
     };
     return [
-      ".brand-wordmark",
+      ".sidebar .workspace-label",
       ".sidebar .nav-item:not(.active)",
       ".topbar .breadcrumb strong",
       ".work-title p",

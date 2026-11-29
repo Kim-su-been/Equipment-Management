@@ -108,6 +108,7 @@ import {
   buildDoorayMessage,
 } from "./dooray.js";
 import BrandCharacters from "./BrandCharacters.jsx";
+import ServiceLogo from "./ServiceLogo.jsx";
 import useMailInbox from "./useMailInbox.js";
 import MailReviewPage from "./MailReviewPage.jsx";
 import {
@@ -2592,7 +2593,7 @@ export default function App({ initialState, actor, onLogout }) {
         >
           <div className="modal-body help-body">
             <div className="help-brand">
-              P<span>파트너360</span>
+              <ServiceLogo />
             </div>
             <h3>이렇게 시연해 보세요</h3>
             <ol className="guide-list">
@@ -2636,12 +2637,7 @@ export default function App({ initialState, actor, onLogout }) {
           onClick={() => go("dashboard")}
           aria-label="파트너360 홈"
         >
-          <span className="brand-mark">
-            P<span />
-          </span>
-          <span className="brand-wordmark">
-            파트너360<small>PARTNER360 · PEOPLE</small>
-          </span>
+          <ServiceLogo />
         </button>
         <div className="workspace-label">
           WORKSPACE<span>PROTOTYPE</span>

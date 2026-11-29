@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { api } from "./api.js";
 import BrandCharacters from "./BrandCharacters.jsx";
+import ServiceLogo from "./ServiceLogo.jsx";
 import SelfRegistration from "./SelfRegistration.jsx";
 export function ContinueRegistration({ onClose }) {
   const [link, setLink] = useState(""),
@@ -96,7 +97,9 @@ export default function AccessPortal({ resource, onLogin, onReload, error }) {
     <main className="access-page">
       <section className="access-brand">
         <span className="eyebrow">PARTNER360</span>
-        <h1>파트너360</h1>
+        <h1>
+          <ServiceLogo />
+        </h1>
         <h2>
           사람과 프로젝트의
           <br />
@@ -229,8 +232,7 @@ export function InvitePortal({ token, onComplete }) {
   return (
     <main className="invitation-page">
       <header>
-        <span className="invitation-logo">R</span>
-        <strong>파트너360</strong>
+        <ServiceLogo />
         <span>개인 초대 등록</span>
       </header>
       {busy ? (

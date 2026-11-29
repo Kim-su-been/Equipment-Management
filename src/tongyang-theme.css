@@ -632,3 +632,58 @@ h3 {
     padding: 8px 14px;
   }
 }
+
+/* User-provided service identity, separate from the corporate CI in the header. */
+.service-logo {
+  display: block;
+  width: 280px;
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.app-shell .sidebar .brand {
+  width: 100%;
+  height: auto;
+  min-height: 86px;
+  margin: 0 0 24px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 1px solid #dce3e9;
+  border-radius: 12px;
+}
+.app-shell .sidebar .brand .service-logo {
+  width: 100%;
+  max-height: 74px;
+}
+.access-brand h1:has(.service-logo) {
+  margin: 0;
+  line-height: 0;
+}
+.access-brand h1 .service-logo {
+  width: 360px;
+}
+.invitation-page > header {
+  flex-wrap: wrap;
+}
+.invitation-page > header .service-logo {
+  width: 210px;
+  flex-shrink: 0;
+}
+.help-body .help-brand {
+  display: block;
+  width: 300px;
+  max-width: 100%;
+  height: auto;
+  margin: 0 0 20px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-size: 0;
+}
+.help-body .help-brand .service-logo {
+  width: 100%;
+}
