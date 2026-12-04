@@ -2693,7 +2693,7 @@ export default function App({ initialState, actor, onLogout }) {
           <ServiceLogo />
         </button>
         <div className="workspace-label">
-          WORKSPACE<span>PROTOTYPE</span>
+          WORKSPACE<span>{actor.accountId ? "PARTNER360" : "PROTOTYPE"}</span>
         </div>
         <button
           className="workspace-switch"
@@ -2840,7 +2840,7 @@ export default function App({ initialState, actor, onLogout }) {
             />
           </div>
           <div className="topbar-actions">
-            {!globalThis.__READYBOARD_OFFLINE__ && (
+            {!globalThis.__READYBOARD_OFFLINE__ && !actor.accountId && (
               <span className="demo-mode-badge">시연 모드</span>
             )}
             <button
@@ -2997,7 +2997,7 @@ export default function App({ initialState, actor, onLogout }) {
               파트너360 <i>·</i> 프로젝트의 시작을 연결하다
             </span>
             <span>
-              DEMO WORKSPACE <b>·</b> 2026
+              {actor.accountId ? "PARTNER360 WORKSPACE" : "DEMO WORKSPACE"}
             </span>
           </div>
         </main>

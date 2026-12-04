@@ -1,3 +1,4 @@
+import { AccountLogin } from "./AccountAccess.jsx";
 import { useState, useEffect } from "react";
 import {
   Building2,
@@ -88,6 +89,25 @@ export function ContinueRegistration({ onClose }) {
   );
 }
 export default function AccessPortal({ resource, onLogin, onReload, error }) {
+  if (resource?.authMode !== "legacy")
+    return (
+      <AccountLogin
+        onLogin={onLogin}
+        error={error}
+        onReload={onReload}
+        registered={resource?.registrationCompleted}
+      />
+    );
+  return (
+    <LegacyAccess
+      resource={resource}
+      onLogin={onLogin}
+      onReload={onReload}
+      error={error}
+    />
+  );
+}
+function LegacyAccess({ resource, onLogin, onReload, error }) {
   const [role, setRole] = useState(resource?.loginOptions?.[0] || "PMO"),
     [password, setPassword] = useState(""),
     [message, setMessage] = useState(""),

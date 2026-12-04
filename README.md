@@ -12,6 +12,12 @@ PMO가 인력계획서와 메일 요청을 확인해 명단을 관리하고, 수
 
 기존 투입관리와 별도로 **퍼포먼스 관리** 탭에서 그룹웨어 수집을 가정한 가상 업무를 조회합니다. SFA·그룹웨어의 기존 등록 인원과 AO 가상 인원 4명에 연결된 요청으로 완료 건수·납기 준수율·진행 지연·처리기간, 단계별 병목과 개인별 그래프를 확인합니다. 전체 현황의 **그룹별 인원 비교**에서는 프로젝트·팀 토글을 선택하고, 인원을 가로축에 놓은 배정·완료 막대와 완료율 꺾은선, 처리기간 막대와 납기 준수율 꺾은선을 동시에 확인합니다. 같은 배정 업무 집합과 인원 순서를 사용하며 비교표·지표별 그래프·정렬·개인 상세도 유지합니다. **가상 자료 불러오기**로 저장하고, 원천 요청 ID로 중복을 방지합니다. 직원은 **나의 수행 현황**에서 본인 업무만 조회합니다. 실제 ITGS·그룹웨어 API·AI 평가는 미연동입니다. [지표 기준·시연·검증 안내](docs/SDLC-퍼포먼스관리-시연.md)
 
+## 실제 서비스 로그인·관리자
+
+서버형 첫 화면에서 **수행사 / 담당자·관리자**를 선택하고 개인 계정으로 로그인합니다. 시스템 관리자는 `/admin`에서 계정을 발급하고 인원·프로젝트 권한을 지정하며 사용 중지와 비밀번호 초기화를 처리합니다. 최초 로그인에는 비밀번호 변경이 필요합니다. 기본 관리자 아이디는 `admin`이며, 환경변수로 초기 비밀번호를 지정하거나 첫 실행에 생성되는 `data/bootstrap-admin.json`을 확인합니다. [실행·계정 발급·배포·검증 안내](docs/개별계정-로그인-관리자.md)
+
+**실제 계정 서비스:** `npm run build:service` 후 `npm start`. 현재 Vercel 배포와 아래 HTML은 시연용이며 실제 로그인 서버·DB 배포는 별도입니다.
+
 ## 수행사 본인 정보 수정
 
 수행사의 **내 정보 → 내 정보 수정**에서 성명·소속회사·연락처·이메일을 변경할 수 있습니다. 저장 시 같은 인원 ID와 준비 작업을 유지하고, 변경 전후 내용이 인원 이력과 해당 프로젝트 담당자·PMO의 서비스 내 알림에 남습니다. 알림에서 인원 상세로 바로 이동합니다. 그룹웨어 시연 8명의 이메일은 `gw_1@gmail.com`~`gw_8@gmail.com`이며, 기존 시연 기록의 빈 이메일도 보완합니다. 사용자가 수정한 주소와 직접 비운 이메일은 덮어쓰지 않습니다. [수정 범위·알림·검증 안내](docs/본인정보-수정-알림.md)
@@ -52,11 +58,11 @@ Git Bash에서 저장소 폴더로 이동한 다음 실행합니다.
 ```bash
 npm ci
 cp .env.example .env
-# .env의 ADMIN_PASSWORD를 원하는 관리자 비밀번호로 변경
+# .env의 BOOTSTRAP_ADMIN_PASSWORD를 초기 관리자 비밀번호로 설정
 npm run dev
 ```
 
-`http://localhost:5173`에 접속해 PMO와 설정한 비밀번호로 로그인합니다. 개발 명령 하나가 Vite(5173)와 API 서버(3001)를 함께 실행합니다. PMO 화면의 **인원 명단 → 인력계획서 불러오기**에서 시작하세요.
+`http://localhost:5173`에 접속해 담당자·관리자를 선택하고 admin 계정으로 로그인합니다. 개발 명령 하나가 Vite(5173)와 API 서버(3001)를 함께 실행합니다. PMO 화면의 **인원 명단 → 인력계획서 불러오기**에서 시작하세요.
 
 빌드한 서비스는 API 서버가 함께 제공합니다. 이 방식은 실행 시 Rollup 네이티브 모듈을 로드하지 않습니다.
 
@@ -105,23 +111,24 @@ PMO의 **AI 메일 요청 검토** 메뉴는 먼저 **받은편지함**을 엽�
 
 ## 환경변수
 
-필수는 `ADMIN_PASSWORD`입니다. 나머지는 [.env.example](.env.example)을 참고하세요.
+초기 관리자 설정은 `BOOTSTRAP_ADMIN_USERNAME`·`BOOTSTRAP_ADMIN_PASSWORD`이며, 비밀번호 미설정 시 초기 접속 파일을 생성합니다. 나머지는 [.env.example](.env.example)을 참고하세요.
 
-| 변수                                                 | 용도 / 기본값                                                                                    |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `SFA_MANAGER_PASSWORD`, `GW_MANAGER_PASSWORD`        | 선택: 프로젝트 담당자 로그인 활성화                                                              |
-| `DB_PATH`                                            | `./data/readyboard.sqlite`                                                                       |
-| `API_HOST`, `API_PORT`, `WEB_PORT`                   | `127.0.0.1`, `3001`, `5173`                                                                      |
-| `PUBLIC_BASE_URL`                                    | 초대 링크를 열 실제 서비스 origin                                                                |
-| `INVITE_TTL_HOURS`                                   | `72`                                                                                             |
-| `INVITE_ENCRYPTION_KEY`                              | 선택: 고정 비밀키. 미설정 시 DB 옆 `invitation.key` 자동 생성                                    |
-| `SECURE_COOKIES`                                     | HTTPS 환경에서 `true`                                                                            |
-| `SEED_DEMO`                                          | 새 DB에만 10명 예시 생성, 기본 `false`                                                           |
-| `MAIL_PROVIDER`                                      | 기본 `mock`, 회사에서 IMAP 지원을 확인한 뒤 `imap` 사용                                          |
-| `MAIL_IMAP_HOST`, `MAIL_IMAP_PORT`, `MAIL_IMAP_USER` | 실제 서버·TLS 포트(기본 993)·수집 계정                                                           |
-| `MAIL_IMAP_PASSWORD` / `MAIL_IMAP_ACCESS_TOKEN`      | 서버 전용 앱 비밀번호 또는 OAuth 토큰                                                            |
-| `MAIL_FOLDER`, `MAIL_SEARCH`, `MAIL_SINCE`           | 폴더·본문 검색어·KST 수신 시작일, UI 저장값 우선                                                 |
-| `OPENAI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`          | 선택: AI 매핑·메일 분석. 인력계획서·메일 분석에 공통 사용 / 기본 OpenAI 호환 API, `gpt-4.1-mini` |
+| 변수                                                   | 용도 / 기본값                                                                                    |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| `SFA_MANAGER_PASSWORD`, `GW_MANAGER_PASSWORD`          | 호환 테스트용 공용 역할 비밀번호 · 기본 비활성화                                                 |
+| `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_PASSWORD` | 초기 시스템 관리자 · 아이디 기본값 `admin`, 비밀번호 미설정 시 무작위 생성                       |
+| `DB_PATH`                                              | `./data/readyboard.sqlite`                                                                       |
+| `API_HOST`, `API_PORT`, `WEB_PORT`                     | `127.0.0.1`, `3001`, `5173`                                                                      |
+| `PUBLIC_BASE_URL`                                      | 초대 링크를 열 실제 서비스 origin                                                                |
+| `INVITE_TTL_HOURS`                                     | `72`                                                                                             |
+| `INVITE_ENCRYPTION_KEY`                                | 선택: 고정 비밀키. 미설정 시 DB 옆 `invitation.key` 자동 생성                                    |
+| `SECURE_COOKIES`                                       | HTTPS 환경에서 `true`                                                                            |
+| `SEED_DEMO`                                            | 새 DB에만 SFA 10명·그룹웨어 8명 예시 생성, 기본 `false`                                          |
+| `MAIL_PROVIDER`                                        | 기본 `mock`, 회사에서 IMAP 지원을 확인한 뒤 `imap` 사용                                          |
+| `MAIL_IMAP_HOST`, `MAIL_IMAP_PORT`, `MAIL_IMAP_USER`   | 실제 서버·TLS 포트(기본 993)·수집 계정                                                           |
+| `MAIL_IMAP_PASSWORD` / `MAIL_IMAP_ACCESS_TOKEN`        | 서버 전용 앱 비밀번호 또는 OAuth 토큰                                                            |
+| `MAIL_FOLDER`, `MAIL_SEARCH`, `MAIL_SINCE`             | 폴더·본문 검색어·KST 수신 시작일, UI 저장값 우선                                                 |
+| `OPENAI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`            | 선택: AI 매핑·메일 분석. 인력계획서·메일 분석에 공통 사용 / 기본 OpenAI 호환 API, `gpt-4.1-mini` |
 
 인력계획서 매핑은 AI 키가 없으면 **AI 미연결**, 호출 실패 시 **수동 지정**, 불확실한 제안은 **직접 확인 필요**로 표시합니다. 어떤 경로든 PMO 확인 후 원본 셀에서 실제 값을 읽습니다. 인력계획서 매핑 AI에는 원본 이름·회사·생년월일 대신 구조와 마스킹한 샘플만 전달합니다. 메일 분석 AI에는 검토 대상의 제목과 최신 본문을 전달하며, 이전 인용문과 전체 인원 DB는 보내지 않습니다. 교육·문서 AI 패널과 문서 본인확인은 기존 시연 기능이며, 실제 문서 판독·전자서명·Dooray 전송은 미연동입니다.
 

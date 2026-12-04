@@ -8,6 +8,7 @@ const child = spawn(process.execPath, ["scripts/dev.mjs", "--strictPort"], {
   stdio: "inherit",
   env: {
     ...process.env,
+    ENABLE_LEGACY_ROLE_LOGIN: "true",
     ADMIN_PASSWORD: "browser-admin",
     SFA_MANAGER_PASSWORD: "browser-sfa",
     GW_MANAGER_PASSWORD: "browser-gw",

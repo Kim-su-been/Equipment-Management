@@ -24,6 +24,8 @@ export async function api(path, options = {}) {
     );
   }
   if (!response.ok) {
+    if (response.status === 401)
+      window.dispatchEvent(new Event("readyboard:session"));
     const error = new Error(result.error || "요청을 처리하지 못했습니다.");
     error.status = response.status;
     throw error;

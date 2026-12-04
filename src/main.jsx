@@ -10,6 +10,7 @@ import "./server-ui.css";
 import "./mail-ui.css";
 import "./work-ui.css";
 import "./tongyang-theme.css";
+import "./accounts.css";
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <App />

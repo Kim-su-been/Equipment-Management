@@ -1,0 +1,108 @@
+.account-admin-page {
+  max-width: 1320px;
+  margin: auto;
+  padding: 28px;
+  color: #263c50;
+}
+.account-admin-page > header {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.account-admin-page > header .service-logo {
+  width: 180px;
+}
+.account-admin-page nav {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.account-admin-page .card {
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.account-admin-page h2 {
+  margin: 0 0 14px;
+}
+.account-admin-page .form-grid {
+  margin-top: 18px;
+}
+.account-table-scroll {
+  overflow: auto;
+}
+.account-admin-page table {
+  width: 100%;
+  min-width: 650px;
+}
+.account-admin-page td .btn {
+  margin: 4px;
+}
+.account-password-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.account-password-page > .card {
+  padding: 28px;
+  width: 100%;
+  max-width: 520px;
+}
+.account-password-page .service-logo {
+  width: 220px;
+  margin-bottom: 20px;
+}
+.account-password-page .field {
+  margin: 16px 0;
+}
+.account-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 22px;
+  background: #edf5fc;
+  color: #244d6d;
+}
+.account-toolbar button {
+  border: 1px solid #afc8dd;
+  background: white;
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: #244d6d;
+  cursor: pointer;
+}
+.access-panel .tabs button {
+  font-size: 15px;
+}
+.access-panel > p {
+  color: #415d72;
+  line-height: 1.7;
+}
+.access-brand p {
+  color: #415d72 !important;
+}
+@media (max-width: 650px) {
+  .account-admin-page {
+    padding: 14px;
+  }
+  .account-admin-page .card {
+    padding: 16px;
+  }
+  .account-admin-page .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .account-toolbar {
+    flex-wrap: wrap;
+    padding: 8px 14px;
+  }
+  .account-admin-page nav {
+    margin-left: 0;
+  }
+  .account-password-page {
+    padding: 14px;
+  }
+}

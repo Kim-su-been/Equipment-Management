@@ -1,0 +1,8 @@
+.git
+node_modules
+data
+.env
+.env.*
+preview
+artifacts
+readyboard-progress.md

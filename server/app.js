@@ -1,3 +1,4 @@
+import { accounts } from "./accounts.js";
 import { getPerformance, syncPerformance } from "../src/performance-service.js";
 import http from "node:http";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -24,6 +25,8 @@ export function createApplication(config) {
       inviteKey: config.inviteKey,
     }),
     loginAttempts = new Map();
+  const accountService = accounts(store, config);
+  const legacyEnabled = !!(config.testMode || config.allowLegacyLogin);
   const json = (res, status, body, headers = {}) => {
     res.writeHead(status, {
       "Content-Type": "application/json; charset=utf-8",
@@ -46,7 +49,13 @@ export function createApplication(config) {
     const row = store.db
       .prepare("SELECT actor,expires_at FROM sessions WHERE token_hash=?")
       .get(digest(token));
-    return row && row.expires_at > Date.now() ? JSON.parse(row.actor) : null;
+    if (!row || row.expires_at <= Date.now()) return null;
+    const saved = JSON.parse(row.actor);
+    return saved.accountId
+      ? accountService.resolve(saved.accountId)
+      : legacyEnabled
+        ? saved
+        : null;
   };
   const requireActor = (req) =>
     actorOf(req) ||
@@ -90,7 +99,10 @@ export function createApplication(config) {
       .run(digest(token), JSON.stringify(actor), Date.now() + 86400000);
     return token;
   };
-  const snapshot = (actor) => ({ actor, state: viewState(store, actor) });
+  const snapshot = (actor) => ({
+    actor,
+    state: actor?.mustChangePassword ? null : viewState(store, actor),
+  });
   const invitation = (token) => {
     if (!/^[A-Za-z0-9_-]{40,60}$/.test(token))
       fail(404, "초대 링크가 올바르지 않습니다. PMO에 문의해 주세요.");
@@ -170,6 +182,88 @@ export function createApplication(config) {
         )
           fail(403, "동일 서비스에서만 변경할 수 있습니다.");
       }
+      if (url.pathname === "/api/auth/login" && req.method === "POST") {
+        const ip = req.socket.remoteAddress || "unknown",
+          attempt = loginAttempts.get(ip);
+        if (attempt?.until > Date.now() && attempt.count >= 8)
+          fail(429, "로그인 시도가 많습니다. 잠시 후 다시 시도해 주세요.");
+        const input = await readJson(req);
+        let actor;
+        try {
+          actor = accountService.login(input);
+        } catch (error) {
+          if (error.status === 401)
+            loginAttempts.set(ip, {
+              count: (attempt?.until > Date.now() ? attempt.count : 0) + 1,
+              until: Date.now() + 600000,
+            });
+          throw error;
+        }
+        loginAttempts.delete(ip);
+        return json(res, 200, snapshot(actor), {
+          "Set-Cookie": cookie(session(actor)),
+        });
+      }
+      if (url.pathname === "/api/auth/password" && req.method === "POST") {
+        const actor = requireActor(req);
+        if (!actor.accountId) fail(403, "개별 계정으로 로그인해 주세요.");
+        const input = await readJson(req);
+        store.transaction(() => accountService.changePassword(actor, input));
+        const updated = accountService.resolve(actor.accountId);
+        return json(res, 200, snapshot(updated), {
+          "Set-Cookie": cookie(session(updated)),
+        });
+      }
+      const currentActor = actorOf(req);
+      if (
+        url.pathname.startsWith("/api/") &&
+        currentActor?.mustChangePassword &&
+        !["/api/session", "/api/logout", "/api/health"].includes(url.pathname)
+      )
+        fail(403, "최초 로그인 비밀번호를 먼저 변경해 주세요.");
+      if (url.pathname.startsWith("/api/accounts")) {
+        const actor = requireActor(req);
+        if (!actor.systemAdmin) fail(403, "시스템 관리자 권한이 필요합니다.");
+        if (url.pathname === "/api/accounts" && req.method === "GET")
+          return json(res, 200, {
+            accounts: accountService.list(),
+            people: store
+              .load()
+              .people.map((p) => ({
+                id: p.id,
+                name: p.name,
+                displayId: p.displayId,
+                project: p.project,
+                company: p.company,
+                registrationStatus: p.registrationStatus,
+              })),
+          });
+        const input = await readJson(req);
+        if (url.pathname === "/api/accounts" && req.method === "POST") {
+          let created;
+          store.transaction(() => {
+            created = accountService.create(input);
+            store.audit(actor, "account.create", {
+              id: created.id,
+              type: created.type,
+            });
+          });
+          return json(res, 201, { account: created });
+        }
+        if (parts.length === 3 && req.method === "PATCH") {
+          let updated;
+          store.transaction(() => {
+            updated = accountService.update(actor, parts[2], input);
+            store.audit(actor, "account.update", {
+              id: updated.id,
+              active: updated.active,
+              passwordReset: input.password !== undefined,
+            });
+          });
+          return json(res, 200, { account: updated });
+        }
+        fail(405, "지원하지 않는 계정 요청입니다.");
+      }
       if (url.pathname.startsWith("/api/mail/")) {
         const actor = staff(req, true);
         return await mailService.handle({
@@ -193,10 +287,15 @@ export function createApplication(config) {
           200,
           actor
             ? snapshot(actor)
-            : { actor: null, loginOptions: Object.keys(config.passwords) },
+            : {
+                actor: null,
+                authMode: legacyEnabled ? "legacy" : "accounts",
+                loginOptions: Object.keys(config.passwords || {}),
+              },
         );
       }
       if (url.pathname === "/api/admin/login" && req.method === "POST") {
+        if (!legacyEnabled) fail(404, "개별 계정 로그인으로 접속해 주세요.");
         const input = await readJson(req),
           scope = input.scope || "PMO",
           password = config.passwords[scope],
@@ -674,6 +773,17 @@ export function createApplication(config) {
             );
             saved = target;
           });
+          if (!legacyEnabled)
+            return json(
+              res,
+              200,
+              {
+                actor: null,
+                authMode: "accounts",
+                registrationCompleted: true,
+              },
+              { "Set-Cookie": cookie("", true) },
+            );
           const actor = {
               kind: "member",
               personId: saved.id,
